@@ -6,10 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
-import java.util.Optional;
 
-import io.github.jotagevm.librarymanagement.model.Emprestimo;
+import io.github.jotagevm.librarymanagement.dto.EmprestimoRequestDto;
+import io.github.jotagevm.librarymanagement.dto.EmprestimoResponseDto;
 import io.github.jotagevm.librarymanagement.service.EmprestimoService;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/emprestimos")
@@ -21,29 +22,27 @@ public class EmprestimoController {
     }
 
     @GetMapping
-    public List<Emprestimo> listarTodos() {
+    public List<EmprestimoResponseDto> listarTodos() {
         return emprestimoService.listarTodos();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Emprestimo> buscarPorId(@PathVariable Long id) {
-        Optional<Emprestimo> emprestimo = emprestimoService.buscarPorId(id);
-        if (emprestimo.isPresent()) {
-            return ResponseEntity.ok(emprestimo.get());
-        } else {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<EmprestimoResponseDto> buscarPorId(@PathVariable Long id) {
+        EmprestimoResponseDto emprestimo = emprestimoService.buscarPorId(id);
+        return ResponseEntity.ok(emprestimo);
     }
 
     @PostMapping("/livro/{livroId}/usuario/{usuarioId}")
-    public ResponseEntity<Emprestimo> realizarEmprestimo(@PathVariable Long livroId, @PathVariable Long usuarioId) {
-        Emprestimo emprestimoSalvo = emprestimoService.realizarEmprestimo(livroId, usuarioId);
+    public ResponseEntity<EmprestimoResponseDto> realizarEmprestimo(@PathVariable Long livroId,
+            @PathVariable Long usuarioId) {
+        EmprestimoResponseDto emprestimoSalvo = emprestimoService.realizarEmprestimo(livroId, usuarioId);
         return ResponseEntity.status(HttpStatus.CREATED).body(emprestimoSalvo);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Emprestimo> atualizar(@PathVariable Long id, @RequestBody Emprestimo emprestimoAtualizado) {
-        Emprestimo emprestimo = emprestimoService.atualizar(id, emprestimoAtualizado);
+    public ResponseEntity<EmprestimoResponseDto> atualizar(@PathVariable Long id,
+            @RequestBody @Valid EmprestimoRequestDto emprestimoAtualizado) {
+        EmprestimoResponseDto emprestimo = emprestimoService.atualizar(id, emprestimoAtualizado);
         return ResponseEntity.ok(emprestimo);
     }
 
@@ -54,8 +53,8 @@ public class EmprestimoController {
     }
 
     @PutMapping("/{id}/devolver")
-    public ResponseEntity<Emprestimo> devolverEmprestimo(@PathVariable Long id) {
-        Emprestimo emprestimo = emprestimoService.devolverEmprestimo(id);
+    public ResponseEntity<EmprestimoResponseDto> devolverEmprestimo(@PathVariable Long id) {
+        EmprestimoResponseDto emprestimo = emprestimoService.devolverEmprestimo(id);
         return ResponseEntity.ok(emprestimo);
     }
 }

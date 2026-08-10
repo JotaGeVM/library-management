@@ -6,10 +6,11 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
-import java.util.Optional;
 
-import io.github.jotagevm.librarymanagement.model.Usuario;
+import io.github.jotagevm.librarymanagement.dto.UsuarioRequestDto;
+import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
 import io.github.jotagevm.librarymanagement.service.UsuarioService;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/usuarios")
@@ -21,29 +22,26 @@ public class UsuarioController {
     }
 
     @GetMapping
-    public List<Usuario> listarTodos() {
+    public List<UsuarioResponseDto> listarTodos() {
         return usuarioService.listarTodos();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Usuario> buscarPorId(@PathVariable Long id) {
-        Optional<Usuario> usuario = usuarioService.buscarPorId(id);
-        if (usuario.isPresent()) {
-            return ResponseEntity.ok(usuario.get());
-        } else {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<UsuarioResponseDto> buscarPorId(@PathVariable Long id) {
+        UsuarioResponseDto usuario = usuarioService.buscarPorId(id);
+        return ResponseEntity.ok(usuario);
     }
 
     @PostMapping
-    public ResponseEntity<Usuario> salvar(@RequestBody Usuario usuario) {
-        Usuario usuarioSalvo = usuarioService.salvar(usuario);
+    public ResponseEntity<UsuarioResponseDto> salvar(@RequestBody @Valid UsuarioRequestDto usuarioDto) {
+        UsuarioResponseDto usuarioSalvo = usuarioService.salvar(usuarioDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioSalvo);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Usuario> atualizar(@PathVariable Long id, @RequestBody Usuario usuarioAtualizado) {
-        Usuario usuario = usuarioService.atualizar(id, usuarioAtualizado);
+    public ResponseEntity<UsuarioResponseDto> atualizar(@PathVariable Long id,
+            @RequestBody @Valid UsuarioRequestDto usuarioDto) {
+        UsuarioResponseDto usuario = usuarioService.atualizar(id, usuarioDto);
         return ResponseEntity.ok(usuario);
     }
 

@@ -23,15 +23,16 @@ public class Livro {
 
     @Column(unique = true, nullable = false)
     private String isbn;
-    
+
     @Column(nullable = false)
     private int anoPublicacao;
 
+    @Column(nullable = false)
     private String genero;
 
     @Column(nullable = false)
     private int quantidadeTotal;
-    
+
     @Column(nullable = false)
     private int quantidadeDisponivel;
 }

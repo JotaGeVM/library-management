@@ -25,5 +25,6 @@ public class Usuario {
     @Column(nullable = false, unique = true)
     private String cpf;
 
-    private String telefone;  
+    @Column(nullable = false, unique = true)
+    private String telefone;
 }

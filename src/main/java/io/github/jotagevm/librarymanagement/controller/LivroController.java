@@ -5,10 +5,11 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
-import java.util.List;
-import java.util.Optional;
+import jakarta.validation.Valid;
 
-import io.github.jotagevm.librarymanagement.model.Livro;
+import java.util.List;
+
+import io.github.jotagevm.librarymanagement.dto.*;
 import io.github.jotagevm.librarymanagement.service.LivroService;
 
 @RestController
@@ -21,29 +22,26 @@ public class LivroController {
     }
 
     @GetMapping
-    public List<Livro> listarTodos() {
+    public List<LivroResponseDTO> listarTodos() {
         return livroService.listarTodos();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Livro> buscarPorId(@PathVariable Long id) {
-        Optional<Livro> livro = livroService.buscarPorId(id);
-        if (livro.isPresent()) {
-            return ResponseEntity.ok(livro.get());
-        } else {
-            return ResponseEntity.notFound().build();
-        }
+    public ResponseEntity<LivroResponseDTO> buscarPorId(@PathVariable Long id) {
+        LivroResponseDTO livro = livroService.buscarPorId(id);
+        return ResponseEntity.ok(livro);
     }
 
     @PostMapping
-    public ResponseEntity<Livro> salvar(@RequestBody Livro livro) {
-        Livro livroSalvo = livroService.salvar(livro);
+    public ResponseEntity<LivroResponseDTO> salvar(@RequestBody @Valid LivroRequestDTO livroDto) {
+        LivroResponseDTO livroSalvo = livroService.salvar(livroDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(livroSalvo);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Livro> atualizar(@PathVariable Long id, @RequestBody Livro livroAtualizado) {
-        Livro livro = livroService.atualizar(id, livroAtualizado);
+    public ResponseEntity<LivroResponseDTO> atualizar(@PathVariable Long id,
+            @RequestBody @Valid LivroRequestDTO livroAtualizado) {
+        LivroResponseDTO livro = livroService.atualizar(id, livroAtualizado);
         return ResponseEntity.ok(livro);
     }
 
