@@ -8,7 +8,7 @@ import lombok.Data;
 @Data
 public class EmprestimoResponseDto {
     private Long id;
-    private LivroResponseDTO livro;
+    private LivroResponseDto livro;
     private UsuarioResponseDto usuario;
     private LocalDate dataEmprestimo;
     private LocalDate dataDevolucaoPrevista;

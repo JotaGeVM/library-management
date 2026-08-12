@@ -1,9 +1,13 @@
 package io.github.jotagevm.librarymanagement.exception;
 
 import java.time.LocalDateTime;
+import java.util.HashMap;
+import java.util.Map;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -41,13 +45,30 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    public ResponseEntity<ErroResposta> handleValidationException(MethodArgumentNotValidException ex) {
-        String mensagens = "";
-        for (var error : ex.getBindingResult().getFieldErrors()) {
-            mensagens += error.getField() + ": " + error.getDefaultMessage() + "; ";
+    public ResponseEntity<Map<String, String>> handleValidationExceptions(MethodArgumentNotValidException ex) {
+        Map<String, String> erros = new HashMap<>();
+        for (var erro : ex.getBindingResult().getFieldErrors()) {
+            erros.put(erro.getField(), erro.getDefaultMessage());
         }
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST.value())
-                .body(new ErroResposta(HttpStatus.BAD_REQUEST.value(), mensagens, LocalDateTime.now()));
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(erros);
     }
 
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErroResposta> handleMensagemInvalida(HttpMessageNotReadableException ex) {
+        ErroResposta erro = new ErroResposta(
+                HttpStatus.BAD_REQUEST.value(),
+                "JSON inválido ou mal formatado. Verifique os dados enviados.",
+                LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST.value())
+                .body(erro);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ResponseEntity<ErroResposta> handleIntegridadeDados(DataIntegrityViolationException ex) {
+        ErroResposta erro = new ErroResposta(
+                HttpStatus.CONFLICT.value(),
+                "Já existe um registro com um desses dados únicos (CPF, email ou ISBN já cadastrado).",
+                LocalDateTime.now());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(erro);
+    }
 }

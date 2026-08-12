@@ -100,6 +100,7 @@ A API estará disponível em `http://localhost:8080`.
 | POST   | `/livros`       | Cadastra um novo livro      |
 | PUT    | `/livros/{id}`  | Atualiza um livro existente |
 | DELETE | `/livros/{id}`  | Remove um livro             |
+| POST   | `/livros/lote`   | Cadastra vários livros      |
 
 ### Usuários
 
@@ -150,13 +151,26 @@ A API foi testada manualmente via **Postman**, cobrindo os fluxos principais: ca
 
 ---
 
-## 🔭 Próximos passos (v3)
+## ✅​ Melhorias Implementadas na v3
 
 - Endpoint de criação de livros em lote (`POST /livros/lote`)
 - Refatoração dos Services com métodos privados de conversão DTO ↔ entidade
 - Uso de Stream API nas conversões de listas
 - Tratamento de erro de JSON malformado (`HttpMessageNotReadableException`)
 - Formato de erro de validação mais detalhado (campo → mensagem)
+- Trata DataIntegrityViolationException para violações de unicidade (CPF, email, ISBN)
+
+---
+
+## 🔭 Próximos passos (v4)
+
+- Migração para Spring Security - autenticação JWT, protegendo os endpoints
+- Paginação e ordenação nos endpoints de listagem
+- Testes automatizados com JUnit + Mockito e/ou testes de integração com @SpringBootTest
+- MapStruct para substituir as conversões manuais por geração automática
+- Flyway ou Liquibase para migrations versionadas do banco, em vez de ddl-auto=update
+- Deploy - colocar a aplicação no ar, com o PostgreSQL também em nuvem
+- Validação proativa de unicidade (CPF, email, ISBN) com exceções específicas (`CpfJaCadastradoException`, `EmailJaCadastradoException`, `IsbnJaCadastradoException`), em vez de depender do erro genérico do banco (`DataIntegrityViolationException`)
 
 ---
 

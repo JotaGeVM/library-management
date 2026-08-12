@@ -22,26 +22,26 @@ public class LivroController {
     }
 
     @GetMapping
-    public List<LivroResponseDTO> listarTodos() {
+    public List<LivroResponseDto> listarTodos() {
         return livroService.listarTodos();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<LivroResponseDTO> buscarPorId(@PathVariable Long id) {
-        LivroResponseDTO livro = livroService.buscarPorId(id);
+    public ResponseEntity<LivroResponseDto> buscarPorId(@PathVariable Long id) {
+        LivroResponseDto livro = livroService.buscarPorId(id);
         return ResponseEntity.ok(livro);
     }
 
     @PostMapping
-    public ResponseEntity<LivroResponseDTO> salvar(@RequestBody @Valid LivroRequestDTO livroDto) {
-        LivroResponseDTO livroSalvo = livroService.salvar(livroDto);
+    public ResponseEntity<LivroResponseDto> salvar(@RequestBody @Valid LivroRequestDto livroDto) {
+        LivroResponseDto livroSalvo = livroService.salvar(livroDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(livroSalvo);
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<LivroResponseDTO> atualizar(@PathVariable Long id,
-            @RequestBody @Valid LivroRequestDTO livroAtualizado) {
-        LivroResponseDTO livro = livroService.atualizar(id, livroAtualizado);
+    public ResponseEntity<LivroResponseDto> atualizar(@PathVariable Long id,
+            @RequestBody @Valid LivroRequestDto livroAtualizado) {
+        LivroResponseDto livro = livroService.atualizar(id, livroAtualizado);
         return ResponseEntity.ok(livro);
     }
 
@@ -49,5 +49,11 @@ public class LivroController {
     public ResponseEntity<Void> deletar(@PathVariable Long id) {
         livroService.deletar(id);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/lote")
+    public ResponseEntity<List<LivroResponseDto>> salvarLote(@RequestBody @Valid List<LivroRequestDto> livrosDto) {
+        List<LivroResponseDto> livrosSalvos = livroService.salvarLote(livrosDto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(livrosSalvos);
     }
 }

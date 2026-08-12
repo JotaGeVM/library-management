@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Positive;
 import lombok.Data;
 
 @Data
-public class LivroRequestDTO {
+public class LivroRequestDto {
 
     @NotBlank
     private String titulo;

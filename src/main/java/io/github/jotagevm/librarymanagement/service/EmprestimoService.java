@@ -2,16 +2,18 @@ package io.github.jotagevm.librarymanagement.service;
 
 import io.github.jotagevm.librarymanagement.dto.EmprestimoRequestDto;
 import io.github.jotagevm.librarymanagement.dto.EmprestimoResponseDto;
-import io.github.jotagevm.librarymanagement.dto.LivroResponseDTO;
+import io.github.jotagevm.librarymanagement.dto.LivroResponseDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
 import io.github.jotagevm.librarymanagement.exception.*;
 import io.github.jotagevm.librarymanagement.model.*;
 import io.github.jotagevm.librarymanagement.repository.*;
+
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDate;
-import java.util.ArrayList;
+
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 public class EmprestimoService {
@@ -26,54 +28,15 @@ public class EmprestimoService {
         this.usuarioRepository = usuarioRepository;
     }
 
-    public List<EmprestimoResponseDto> listarTodos() {
-        List<Emprestimo> emprestimos = emprestimoRepository.findAll();
-        List<EmprestimoResponseDto> resultado = new ArrayList<>();
+    private EmprestimoResponseDto converterDto(Emprestimo emprestimo) {
+        EmprestimoResponseDto dto = new EmprestimoResponseDto();
+        dto.setId(emprestimo.getId());
+        dto.setDataEmprestimo(emprestimo.getDataEmprestimo());
+        dto.setDataDevolucaoPrevista(emprestimo.getDataDevolucaoPrevista());
+        dto.setDataDevolucaoReal(emprestimo.getDataDevolucaoReal());
+        dto.setStatus(emprestimo.getStatus());
 
-        for (Emprestimo emprestimo : emprestimos) {
-            EmprestimoResponseDto responseDTO = new EmprestimoResponseDto();
-            responseDTO.setId(emprestimo.getId());
-            responseDTO.setDataEmprestimo(emprestimo.getDataEmprestimo());
-            responseDTO.setDataDevolucaoPrevista(emprestimo.getDataDevolucaoPrevista());
-            responseDTO.setDataDevolucaoReal(emprestimo.getDataDevolucaoReal());
-            responseDTO.setStatus(emprestimo.getStatus());
-
-            LivroResponseDTO livroResponse = new LivroResponseDTO();
-            livroResponse.setId(emprestimo.getLivro().getId());
-            livroResponse.setTitulo(emprestimo.getLivro().getTitulo());
-            livroResponse.setAutor(emprestimo.getLivro().getAutor());
-            livroResponse.setIsbn(emprestimo.getLivro().getIsbn());
-            livroResponse.setAnoPublicacao(emprestimo.getLivro().getAnoPublicacao());
-            livroResponse.setGenero(emprestimo.getLivro().getGenero());
-            livroResponse.setQuantidadeTotal(emprestimo.getLivro().getQuantidadeTotal());
-            livroResponse.setQuantidadeDisponivel(emprestimo.getLivro().getQuantidadeDisponivel());
-
-            UsuarioResponseDto usuarioResponse = new UsuarioResponseDto();
-            usuarioResponse.setId(emprestimo.getUsuario().getId());
-            usuarioResponse.setNome(emprestimo.getUsuario().getNome());
-            usuarioResponse.setEmail(emprestimo.getUsuario().getEmail());
-            usuarioResponse.setTelefone(emprestimo.getUsuario().getTelefone());
-
-            responseDTO.setLivro(livroResponse);
-            responseDTO.setUsuario(usuarioResponse);
-
-            resultado.add(responseDTO);
-        }
-        return resultado;
-    }
-
-    public EmprestimoResponseDto buscarPorId(Long id) {
-        Emprestimo emprestimo = emprestimoRepository.findById(id)
-                .orElseThrow(() -> new EmprestimoNaoEncontradoException("Empréstimo de ID " + id + " não encontrado"));
-        EmprestimoResponseDto responseDto = new EmprestimoResponseDto();
-
-        responseDto.setId(emprestimo.getId());
-        responseDto.setDataEmprestimo(emprestimo.getDataEmprestimo());
-        responseDto.setDataDevolucaoPrevista(emprestimo.getDataDevolucaoPrevista());
-        responseDto.setDataDevolucaoReal(emprestimo.getDataDevolucaoReal());
-        responseDto.setStatus(emprestimo.getStatus());
-
-        LivroResponseDTO livroResponse = new LivroResponseDTO();
+        LivroResponseDto livroResponse = new LivroResponseDto();
         livroResponse.setId(emprestimo.getLivro().getId());
         livroResponse.setTitulo(emprestimo.getLivro().getTitulo());
         livroResponse.setAutor(emprestimo.getLivro().getAutor());
@@ -89,10 +52,22 @@ public class EmprestimoService {
         usuarioResponse.setEmail(emprestimo.getUsuario().getEmail());
         usuarioResponse.setTelefone(emprestimo.getUsuario().getTelefone());
 
-        responseDto.setLivro(livroResponse);
-        responseDto.setUsuario(usuarioResponse);
+        dto.setLivro(livroResponse);
+        dto.setUsuario(usuarioResponse);
 
-        return responseDto;
+        return dto;
+    }
+
+    public List<EmprestimoResponseDto> listarTodos() {
+        return emprestimoRepository.findAll().stream()
+                .map(this::converterDto)
+                .collect(Collectors.toList());
+    }
+
+    public EmprestimoResponseDto buscarPorId(Long id) {
+        return emprestimoRepository.findById(id)
+                .map(this::converterDto)
+                .orElseThrow(() -> new EmprestimoNaoEncontradoException("Empréstimo de ID " + id + " não encontrado"));
     }
 
     public EmprestimoResponseDto atualizar(Long id, EmprestimoRequestDto emprestimoAtualizado) {
@@ -102,35 +77,7 @@ public class EmprestimoService {
         emprestimo.setDataDevolucaoPrevista(emprestimoAtualizado.getDataDevolucaoPrevista());
         emprestimo.setDataDevolucaoReal(emprestimoAtualizado.getDataDevolucaoReal());
 
-        Emprestimo emprestimoSalvo = emprestimoRepository.save(emprestimo);
-
-        EmprestimoResponseDto responseDto = new EmprestimoResponseDto();
-        responseDto.setId(emprestimoSalvo.getId());
-        responseDto.setDataEmprestimo(emprestimoSalvo.getDataEmprestimo());
-        responseDto.setDataDevolucaoPrevista(emprestimoSalvo.getDataDevolucaoPrevista());
-        responseDto.setDataDevolucaoReal(emprestimoSalvo.getDataDevolucaoReal());
-        responseDto.setStatus(emprestimoSalvo.getStatus());
-
-        LivroResponseDTO livroResponse = new LivroResponseDTO();
-        livroResponse.setId(emprestimoSalvo.getLivro().getId());
-        livroResponse.setTitulo(emprestimoSalvo.getLivro().getTitulo());
-        livroResponse.setAutor(emprestimoSalvo.getLivro().getAutor());
-        livroResponse.setIsbn(emprestimoSalvo.getLivro().getIsbn());
-        livroResponse.setAnoPublicacao(emprestimoSalvo.getLivro().getAnoPublicacao());
-        livroResponse.setGenero(emprestimoSalvo.getLivro().getGenero());
-        livroResponse.setQuantidadeTotal(emprestimoSalvo.getLivro().getQuantidadeTotal());
-        livroResponse.setQuantidadeDisponivel(emprestimoSalvo.getLivro().getQuantidadeDisponivel());
-
-        UsuarioResponseDto usuarioResponse = new UsuarioResponseDto();
-        usuarioResponse.setId(emprestimoSalvo.getUsuario().getId());
-        usuarioResponse.setNome(emprestimoSalvo.getUsuario().getNome());
-        usuarioResponse.setEmail(emprestimoSalvo.getUsuario().getEmail());
-        usuarioResponse.setTelefone(emprestimoSalvo.getUsuario().getTelefone());
-
-        responseDto.setLivro(livroResponse);
-        responseDto.setUsuario(usuarioResponse);
-
-        return responseDto;
+        return converterDto(emprestimoRepository.save(emprestimo));
     }
 
     public void deletar(Long id) {
@@ -162,33 +109,7 @@ public class EmprestimoService {
 
         Emprestimo emprestimoSalvo = emprestimoRepository.save(emprestimo);
 
-        EmprestimoResponseDto responseDto = new EmprestimoResponseDto();
-        responseDto.setId(emprestimoSalvo.getId());
-        responseDto.setDataEmprestimo(emprestimoSalvo.getDataEmprestimo());
-        responseDto.setDataDevolucaoPrevista(emprestimoSalvo.getDataDevolucaoPrevista());
-        responseDto.setDataDevolucaoReal(emprestimoSalvo.getDataDevolucaoReal());
-        responseDto.setStatus(emprestimoSalvo.getStatus());
-
-        LivroResponseDTO livroResponse = new LivroResponseDTO();
-        livroResponse.setId(emprestimoSalvo.getLivro().getId());
-        livroResponse.setTitulo(emprestimoSalvo.getLivro().getTitulo());
-        livroResponse.setAutor(emprestimoSalvo.getLivro().getAutor());
-        livroResponse.setIsbn(emprestimoSalvo.getLivro().getIsbn());
-        livroResponse.setAnoPublicacao(emprestimoSalvo.getLivro().getAnoPublicacao());
-        livroResponse.setGenero(emprestimoSalvo.getLivro().getGenero());
-        livroResponse.setQuantidadeTotal(emprestimoSalvo.getLivro().getQuantidadeTotal());
-        livroResponse.setQuantidadeDisponivel(emprestimoSalvo.getLivro().getQuantidadeDisponivel());
-
-        UsuarioResponseDto usuarioResponse = new UsuarioResponseDto();
-        usuarioResponse.setId(emprestimoSalvo.getUsuario().getId());
-        usuarioResponse.setNome(emprestimoSalvo.getUsuario().getNome());
-        usuarioResponse.setEmail(emprestimoSalvo.getUsuario().getEmail());
-        usuarioResponse.setTelefone(emprestimoSalvo.getUsuario().getTelefone());
-
-        responseDto.setLivro(livroResponse);
-        responseDto.setUsuario(usuarioResponse);
-
-        return responseDto;
+        return converterDto(emprestimoSalvo);
     }
 
     public EmprestimoResponseDto devolverEmprestimo(Long emprestimoId) {
@@ -206,32 +127,6 @@ public class EmprestimoService {
 
         Emprestimo emprestimoSalvo = emprestimoRepository.save(emprestimo);
 
-        EmprestimoResponseDto responseDto = new EmprestimoResponseDto();
-        responseDto.setId(emprestimoSalvo.getId());
-        responseDto.setDataEmprestimo(emprestimoSalvo.getDataEmprestimo());
-        responseDto.setDataDevolucaoPrevista(emprestimoSalvo.getDataDevolucaoPrevista());
-        responseDto.setDataDevolucaoReal(emprestimoSalvo.getDataDevolucaoReal());
-        responseDto.setStatus(emprestimoSalvo.getStatus());
-
-        LivroResponseDTO livroResponse = new LivroResponseDTO();
-        livroResponse.setId(emprestimoSalvo.getLivro().getId());
-        livroResponse.setTitulo(emprestimoSalvo.getLivro().getTitulo());
-        livroResponse.setAutor(emprestimoSalvo.getLivro().getAutor());
-        livroResponse.setIsbn(emprestimoSalvo.getLivro().getIsbn());
-        livroResponse.setAnoPublicacao(emprestimoSalvo.getLivro().getAnoPublicacao());
-        livroResponse.setGenero(emprestimoSalvo.getLivro().getGenero());
-        livroResponse.setQuantidadeTotal(emprestimoSalvo.getLivro().getQuantidadeTotal());
-        livroResponse.setQuantidadeDisponivel(emprestimoSalvo.getLivro().getQuantidadeDisponivel());
-
-        UsuarioResponseDto usuarioResponse = new UsuarioResponseDto();
-        usuarioResponse.setId(emprestimoSalvo.getUsuario().getId());
-        usuarioResponse.setNome(emprestimoSalvo.getUsuario().getNome());
-        usuarioResponse.setEmail(emprestimoSalvo.getUsuario().getEmail());
-        usuarioResponse.setTelefone(emprestimoSalvo.getUsuario().getTelefone());
-
-        responseDto.setLivro(livroResponse);
-        responseDto.setUsuario(usuarioResponse);
-
-        return responseDto;
+        return converterDto(emprestimoSalvo);
     }
 }

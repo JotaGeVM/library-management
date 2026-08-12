@@ -3,7 +3,7 @@ package io.github.jotagevm.librarymanagement.dto;
 import lombok.Data;
 
 @Data
-public class LivroResponseDTO {
+public class LivroResponseDto {
     private Long id;
     private String titulo;
     private String autor;
