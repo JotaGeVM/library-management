@@ -33,7 +33,7 @@ public class UsuarioController {
     }
 
     @PostMapping
-    public ResponseEntity<UsuarioResponseDto> salvar(@RequestBody @Valid UsuarioRequestDto usuarioDto) {
+    public ResponseEntity<UsuarioResponseDto> criar(@RequestBody @Valid UsuarioRequestDto usuarioDto) {
         UsuarioResponseDto usuarioSalvo = usuarioService.salvar(usuarioDto);
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioSalvo);
     }
