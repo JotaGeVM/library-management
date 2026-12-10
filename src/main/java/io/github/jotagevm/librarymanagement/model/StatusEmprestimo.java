@@ -1,7 +1,7 @@
 package io.github.jotagevm.librarymanagement.model;
 
 public enum StatusEmprestimo {
-    EMPRESTADO,
-    DEVOLVIDO,
-    ATRASADO
+    ATIVO,
+    FINALIZADO_DEVOLVIDO,
+    FINALIZADO_REPASSADO
 }

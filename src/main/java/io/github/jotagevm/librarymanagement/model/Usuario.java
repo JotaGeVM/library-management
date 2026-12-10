@@ -31,4 +31,9 @@ public class Usuario {
     // Nullable: usuários cadastrados pelo admin via POST /usuarios (sem login) não têm senha
     // até se registrarem via /auth/registrar.
     private String senha;
+
+    // Puramente classificatório — sem diferença de regra de negócio/permissão entre os tipos.
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private TipoConta tipoConta = TipoConta.PESSOA_FISICA;
 }
