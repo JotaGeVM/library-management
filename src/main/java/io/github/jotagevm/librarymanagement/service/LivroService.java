@@ -2,9 +2,15 @@ package io.github.jotagevm.librarymanagement.service;
 
 import io.github.jotagevm.librarymanagement.dto.LivroRequestDto;
 import io.github.jotagevm.librarymanagement.dto.LivroResponseDto;
+import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
 import io.github.jotagevm.librarymanagement.exception.LivroNaoEncontradoException;
+import io.github.jotagevm.librarymanagement.exception.OperacaoNaoAutorizadaException;
+import io.github.jotagevm.librarymanagement.exception.UsuarioNaoEncontradoException;
 import io.github.jotagevm.librarymanagement.model.Livro;
+import io.github.jotagevm.librarymanagement.model.StatusLivro;
+import io.github.jotagevm.librarymanagement.model.Usuario;
 import io.github.jotagevm.librarymanagement.repository.LivroRepository;
+import io.github.jotagevm.librarymanagement.repository.UsuarioRepository;
 
 import org.springframework.stereotype.Service;
 
@@ -14,18 +20,19 @@ import java.util.stream.Collectors;
 @Service
 public class LivroService {
     private final LivroRepository livroRepository;
+    private final UsuarioRepository usuarioRepository;
 
-    public LivroService(LivroRepository livroRepository) {
+    public LivroService(LivroRepository livroRepository, UsuarioRepository usuarioRepository) {
         this.livroRepository = livroRepository;
+        this.usuarioRepository = usuarioRepository;
     }
 
-    private Livro converterEntidade(LivroRequestDto dto) {
-        Livro livro = new Livro();
-        preencherCampos(livro, dto);
-        return livro;
+    Usuario resolverUsuarioAutenticado(String email) {
+        return usuarioRepository.findByEmail(email)
+                .orElseThrow(() -> new UsuarioNaoEncontradoException("Usuário autenticado não encontrado: " + email));
     }
 
-    private LivroResponseDto converterDto(Livro livro) {
+    LivroResponseDto converterDto(Livro livro) {
         LivroResponseDto dto = new LivroResponseDto();
         dto.setId(livro.getId());
         dto.setTitulo(livro.getTitulo());
@@ -33,8 +40,17 @@ public class LivroService {
         dto.setIsbn(livro.getIsbn());
         dto.setAnoPublicacao(livro.getAnoPublicacao());
         dto.setGenero(livro.getGenero());
-        dto.setQuantidadeTotal(livro.getQuantidadeTotal());
-        dto.setQuantidadeDisponivel(livro.getQuantidadeDisponivel());
+        dto.setStatus(livro.getStatus());
+        dto.setContadorCirculacao(livro.getContadorCirculacao());
+
+        UsuarioResponseDto donoDto = new UsuarioResponseDto();
+        donoDto.setId(livro.getDonoOriginal().getId());
+        donoDto.setNome(livro.getDonoOriginal().getNome());
+        donoDto.setEmail(livro.getDonoOriginal().getEmail());
+        donoDto.setTelefone(livro.getDonoOriginal().getTelefone());
+        donoDto.setTipoConta(livro.getDonoOriginal().getTipoConta());
+        dto.setDonoOriginal(donoDto);
+
         return dto;
     }
 
@@ -44,13 +60,43 @@ public class LivroService {
         livro.setIsbn(dto.getIsbn());
         livro.setAnoPublicacao(dto.getAnoPublicacao());
         livro.setGenero(dto.getGenero());
-        livro.setQuantidadeTotal(dto.getQuantidadeTotal());
-        livro.setQuantidadeDisponivel(dto.getQuantidadeDisponivel());
     }
 
-    public LivroResponseDto salvar(LivroRequestDto dto) {
-        Livro livro = livroRepository.save(converterEntidade(dto));
-        return converterDto(livro);
+    private Livro buscarEntidadePorId(Long id) {
+        return livroRepository.findById(id)
+                .orElseThrow(() -> new LivroNaoEncontradoException("Livro de ID " + id + " não encontrado"));
+    }
+
+    private void autorizarDonoOriginal(Livro livro, Usuario usuario) {
+        if (!livro.getDonoOriginal().getId().equals(usuario.getId())) {
+            throw new OperacaoNaoAutorizadaException("Só o dono original do livro pode realizar essa operação");
+        }
+    }
+
+    public LivroResponseDto cadastrar(LivroRequestDto dto, String emailAutenticado) {
+        Usuario donoOriginal = resolverUsuarioAutenticado(emailAutenticado);
+        Livro livro = new Livro();
+        preencherCampos(livro, dto);
+        livro.setDonoOriginal(donoOriginal);
+        livro.setStatus(StatusLivro.DISPONIVEL);
+        livro.setContadorCirculacao(0);
+        return converterDto(livroRepository.save(livro));
+    }
+
+    public List<LivroResponseDto> cadastrarLote(List<LivroRequestDto> livrosDto, String emailAutenticado) {
+        Usuario donoOriginal = resolverUsuarioAutenticado(emailAutenticado);
+        List<Livro> livros = livrosDto.stream().map(dto -> {
+            Livro livro = new Livro();
+            preencherCampos(livro, dto);
+            livro.setDonoOriginal(donoOriginal);
+            livro.setStatus(StatusLivro.DISPONIVEL);
+            livro.setContadorCirculacao(0);
+            return livro;
+        }).collect(Collectors.toList());
+
+        return livroRepository.saveAll(livros).stream()
+                .map(this::converterDto)
+                .collect(Collectors.toList());
     }
 
     public List<LivroResponseDto> listarTodos() {
@@ -60,35 +106,19 @@ public class LivroService {
     }
 
     public LivroResponseDto buscarPorId(Long id) {
-        return livroRepository.findById(id)
-                .map(this::converterDto)
-                .orElseThrow(() -> new LivroNaoEncontradoException("Livro de ID " + id + " não encontrado"));
+        return converterDto(buscarEntidadePorId(id));
     }
 
-    public LivroResponseDto atualizar(Long id, LivroRequestDto dto) {
-        Livro livro = livroRepository.findById(id)
-                .orElseThrow(() -> new LivroNaoEncontradoException("Livro de ID " + id + " não encontrado"));
-
+    public LivroResponseDto atualizar(Long id, LivroRequestDto dto, String emailAutenticado) {
+        Livro livro = buscarEntidadePorId(id);
+        autorizarDonoOriginal(livro, resolverUsuarioAutenticado(emailAutenticado));
         preencherCampos(livro, dto);
-
-        Livro livroSalvo = livroRepository.save(livro);
-
-        return converterDto(livroSalvo);
+        return converterDto(livroRepository.save(livro));
     }
 
-    public void deletar(Long id) {
+    public void deletar(Long id, String emailAutenticado) {
+        Livro livro = buscarEntidadePorId(id);
+        autorizarDonoOriginal(livro, resolverUsuarioAutenticado(emailAutenticado));
         livroRepository.deleteById(id);
-    }
-
-    public List<LivroResponseDto> salvarLote(List<LivroRequestDto> livrosDto) {
-        List<Livro> livros = livrosDto.stream()
-                .map(this::converterEntidade)
-                .collect(Collectors.toList());
-
-        List<Livro> livrosSalvos = livroRepository.saveAll(livros);
-
-        return livrosSalvos.stream()
-                .map(this::converterDto)
-                .collect(Collectors.toList());
     }
 }

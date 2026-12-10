@@ -1,5 +1,6 @@
 package io.github.jotagevm.librarymanagement.controller;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import org.springframework.http.HttpStatus;
@@ -32,29 +33,17 @@ public class EmprestimoController {
         return ResponseEntity.ok(emprestimo);
     }
 
-    @PostMapping("/livro/{livroId}/usuario/{usuarioId}")
-    public ResponseEntity<EmprestimoResponseDto> realizarEmprestimo(@PathVariable Long livroId,
-            @PathVariable Long usuarioId) {
-        EmprestimoResponseDto emprestimoSalvo = emprestimoService.realizarEmprestimo(livroId, usuarioId);
+    @GetMapping("/livro/{livroId}/corrente")
+    public List<EmprestimoResponseDto> listarCorrenteDoLivro(@PathVariable Long livroId) {
+        return emprestimoService.listarCorrenteDoLivro(livroId);
+    }
+
+    // Cria só o primeiro elo da corrente: o dono original empresta direto pra alguém.
+    // Repasses adiante na corrente passam por /solicitacoes-repasse.
+    @PostMapping
+    public ResponseEntity<EmprestimoResponseDto> criarEmprestimoInicial(
+            @RequestBody @Valid EmprestimoRequestDto dto, Authentication authentication) {
+        EmprestimoResponseDto emprestimoSalvo = emprestimoService.criarEmprestimoInicial(dto, authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(emprestimoSalvo);
-    }
-
-    @PutMapping("/{id}")
-    public ResponseEntity<EmprestimoResponseDto> atualizar(@PathVariable Long id,
-            @RequestBody @Valid EmprestimoRequestDto emprestimoAtualizado) {
-        EmprestimoResponseDto emprestimo = emprestimoService.atualizar(id, emprestimoAtualizado);
-        return ResponseEntity.ok(emprestimo);
-    }
-
-    @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletar(@PathVariable Long id) {
-        emprestimoService.deletar(id);
-        return ResponseEntity.noContent().build();
-    }
-
-    @PutMapping("/{id}/devolver")
-    public ResponseEntity<EmprestimoResponseDto> devolverEmprestimo(@PathVariable Long id) {
-        EmprestimoResponseDto emprestimo = emprestimoService.devolverEmprestimo(id);
-        return ResponseEntity.ok(emprestimo);
     }
 }

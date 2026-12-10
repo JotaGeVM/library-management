@@ -1,5 +1,6 @@
 package io.github.jotagevm.librarymanagement.controller;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import org.springframework.http.HttpStatus;
@@ -33,27 +34,29 @@ public class LivroController {
     }
 
     @PostMapping
-    public ResponseEntity<LivroResponseDto> salvar(@RequestBody @Valid LivroRequestDto livroDto) {
-        LivroResponseDto livroSalvo = livroService.salvar(livroDto);
+    public ResponseEntity<LivroResponseDto> cadastrar(@RequestBody @Valid LivroRequestDto livroDto,
+            Authentication authentication) {
+        LivroResponseDto livroSalvo = livroService.cadastrar(livroDto, authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(livroSalvo);
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<LivroResponseDto> atualizar(@PathVariable Long id,
-            @RequestBody @Valid LivroRequestDto livroAtualizado) {
-        LivroResponseDto livro = livroService.atualizar(id, livroAtualizado);
+            @RequestBody @Valid LivroRequestDto livroAtualizado, Authentication authentication) {
+        LivroResponseDto livro = livroService.atualizar(id, livroAtualizado, authentication.getName());
         return ResponseEntity.ok(livro);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletar(@PathVariable Long id) {
-        livroService.deletar(id);
+    public ResponseEntity<Void> deletar(@PathVariable Long id, Authentication authentication) {
+        livroService.deletar(id, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/lote")
-    public ResponseEntity<List<LivroResponseDto>> salvarLote(@RequestBody @Valid List<LivroRequestDto> livrosDto) {
-        List<LivroResponseDto> livrosSalvos = livroService.salvarLote(livrosDto);
+    public ResponseEntity<List<LivroResponseDto>> cadastrarLote(@RequestBody @Valid List<LivroRequestDto> livrosDto,
+            Authentication authentication) {
+        List<LivroResponseDto> livrosSalvos = livroService.cadastrarLote(livrosDto, authentication.getName());
         return ResponseEntity.status(HttpStatus.CREATED).body(livrosSalvos);
     }
 }
