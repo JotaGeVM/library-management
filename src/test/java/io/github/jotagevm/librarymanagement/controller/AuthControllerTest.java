@@ -34,10 +34,9 @@ class AuthControllerTest {
 
     @Test
     void endpointProtegidoRejeitaRequisicaoSemToken() throws Exception {
-        // Sem AuthenticationEntryPoint customizado, Spring Security devolve 403 (não 401)
-        // para requisição sem autenticação — o importante aqui é que não é 200.
+        // RestAuthenticationEntryPoint customizado devolve 401 (não autenticado), não 403.
         mockMvc.perform(get("/usuarios"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
