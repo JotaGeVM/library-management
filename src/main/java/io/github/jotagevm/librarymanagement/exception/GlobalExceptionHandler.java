@@ -44,6 +44,38 @@ public class GlobalExceptionHandler {
                 .body(new ErroResposta(HttpStatus.CONFLICT.value(), ex.getMessage(), LocalDateTime.now()));
     }
 
+    @ExceptionHandler(OperacaoNaoAutorizadaException.class)
+    public ResponseEntity<ErroResposta> handleOperacaoNaoAutorizadaException(OperacaoNaoAutorizadaException ex) {
+        return ResponseEntity.status(HttpStatus.FORBIDDEN.value())
+                .body(new ErroResposta(HttpStatus.FORBIDDEN.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(RecallVencidoPendenteException.class)
+    public ResponseEntity<ErroResposta> handleRecallVencidoPendenteException(RecallVencidoPendenteException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT.value())
+                .body(new ErroResposta(HttpStatus.CONFLICT.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(SolicitacaoRepasseNaoEncontradaException.class)
+    public ResponseEntity<ErroResposta> handleSolicitacaoRepasseNaoEncontradaException(
+            SolicitacaoRepasseNaoEncontradaException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND.value())
+                .body(new ErroResposta(HttpStatus.NOT_FOUND.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(SolicitacaoRecallNaoEncontradaException.class)
+    public ResponseEntity<ErroResposta> handleSolicitacaoRecallNaoEncontradaException(
+            SolicitacaoRecallNaoEncontradaException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND.value())
+                .body(new ErroResposta(HttpStatus.NOT_FOUND.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(SolicitacaoJaProcessadaException.class)
+    public ResponseEntity<ErroResposta> handleSolicitacaoJaProcessadaException(SolicitacaoJaProcessadaException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT.value())
+                .body(new ErroResposta(HttpStatus.CONFLICT.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
     @ExceptionHandler(CredenciaisInvalidasException.class)
     public ResponseEntity<ErroResposta> handleCredenciaisInvalidasException(CredenciaisInvalidasException ex) {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED.value())
