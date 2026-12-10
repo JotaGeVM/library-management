@@ -39,6 +39,7 @@ public class UsuarioService {
         dto.setEmail(usuario.getEmail());
         dto.setCpf(usuario.getCpf());
         dto.setTelefone(usuario.getTelefone());
+        dto.setTipoConta(usuario.getTipoConta());
         return dto;
     }
 

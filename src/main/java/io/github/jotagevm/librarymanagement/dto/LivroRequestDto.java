@@ -1,6 +1,5 @@
 package io.github.jotagevm.librarymanagement.dto;
 
-import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Positive;
 
@@ -23,10 +22,4 @@ public class LivroRequestDto {
 
     @NotBlank
     private String genero;
-
-    @Positive
-    private int quantidadeTotal;
-
-    @Min(0)
-    private int quantidadeDisponivel;
 }

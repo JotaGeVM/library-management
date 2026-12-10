@@ -9,9 +9,12 @@ import lombok.Data;
 public class EmprestimoResponseDto {
     private Long id;
     private LivroResponseDto livro;
-    private UsuarioResponseDto usuario;
-    private LocalDate dataEmprestimo;
-    private LocalDate dataDevolucaoPrevista;
-    private LocalDate dataDevolucaoReal;
+    private UsuarioResponseDto detentorAnterior;
+    private UsuarioResponseDto detentorAtual;
+    private LocalDate dataInicio;
+    private LocalDate prazoDevolucao;
+    private LocalDate dataFimReal;
     private StatusEmprestimo status;
+    // Derivado, nunca persistido: status=ATIVO e prazoDevolucao no passado.
+    private boolean atrasado;
 }

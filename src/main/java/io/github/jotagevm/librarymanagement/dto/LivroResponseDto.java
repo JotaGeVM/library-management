@@ -1,5 +1,6 @@
 package io.github.jotagevm.librarymanagement.dto;
 
+import io.github.jotagevm.librarymanagement.model.StatusLivro;
 import lombok.Data;
 
 @Data
@@ -10,6 +11,7 @@ public class LivroResponseDto {
     private String isbn;
     private int anoPublicacao;
     private String genero;
-    private int quantidadeTotal;
-    private int quantidadeDisponivel;
+    private UsuarioResponseDto donoOriginal;
+    private StatusLivro status;
+    private int contadorCirculacao;
 }
