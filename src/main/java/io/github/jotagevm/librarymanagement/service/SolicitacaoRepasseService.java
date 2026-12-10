@@ -16,6 +16,7 @@ import java.time.LocalDate;
 public class SolicitacaoRepasseService {
     private final SolicitacaoRepasseRepository solicitacaoRepasseRepository;
     private final SolicitacaoRecallRepository solicitacaoRecallRepository;
+    private final SolicitacaoDevolucaoRepository solicitacaoDevolucaoRepository;
     private final EmprestimoRepository emprestimoRepository;
     private final LivroRepository livroRepository;
     private final UsuarioRepository usuarioRepository;
@@ -23,11 +24,13 @@ public class SolicitacaoRepasseService {
     private final ConexaoService conexaoService;
 
     public SolicitacaoRepasseService(SolicitacaoRepasseRepository solicitacaoRepasseRepository,
-            SolicitacaoRecallRepository solicitacaoRecallRepository, EmprestimoRepository emprestimoRepository,
+            SolicitacaoRecallRepository solicitacaoRecallRepository,
+            SolicitacaoDevolucaoRepository solicitacaoDevolucaoRepository, EmprestimoRepository emprestimoRepository,
             LivroRepository livroRepository, UsuarioRepository usuarioRepository,
             EmprestimoService emprestimoService, ConexaoService conexaoService) {
         this.solicitacaoRepasseRepository = solicitacaoRepasseRepository;
         this.solicitacaoRecallRepository = solicitacaoRecallRepository;
+        this.solicitacaoDevolucaoRepository = solicitacaoDevolucaoRepository;
         this.emprestimoRepository = emprestimoRepository;
         this.livroRepository = livroRepository;
         this.usuarioRepository = usuarioRepository;
@@ -71,6 +74,13 @@ public class SolicitacaoRepasseService {
         }
 
         validarSemRecallPendente(emprestimoAtivo.getLivro());
+
+        if (solicitacaoDevolucaoRepository
+                .findByLivroIdAndStatus(emprestimoAtivo.getLivro().getId(), StatusSolicitacaoDevolucao.PENDENTE)
+                .isPresent()) {
+            throw new SolicitacaoConflitanteException(
+                    "Já existe uma solicitação de devolução pendente pra esse livro; escolha um dos dois caminhos");
+        }
 
         Usuario novoDetentor = usuarioRepository.findById(dto.getNovoDetentorId())
                 .orElseThrow(() -> new UsuarioNaoEncontradoException(

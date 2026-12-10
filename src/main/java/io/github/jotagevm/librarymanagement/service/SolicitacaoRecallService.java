@@ -10,24 +10,21 @@ import io.github.jotagevm.librarymanagement.repository.*;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @Service
 public class SolicitacaoRecallService {
     private final SolicitacaoRecallRepository solicitacaoRecallRepository;
     private final SolicitacaoRepasseRepository solicitacaoRepasseRepository;
-    private final EmprestimoRepository emprestimoRepository;
     private final LivroRepository livroRepository;
     private final UsuarioRepository usuarioRepository;
     private final LivroService livroService;
 
     public SolicitacaoRecallService(SolicitacaoRecallRepository solicitacaoRecallRepository,
-            SolicitacaoRepasseRepository solicitacaoRepasseRepository, EmprestimoRepository emprestimoRepository,
+            SolicitacaoRepasseRepository solicitacaoRepasseRepository,
             LivroRepository livroRepository, UsuarioRepository usuarioRepository, LivroService livroService) {
         this.solicitacaoRecallRepository = solicitacaoRecallRepository;
         this.solicitacaoRepasseRepository = solicitacaoRepasseRepository;
-        this.emprestimoRepository = emprestimoRepository;
         this.livroRepository = livroRepository;
         this.usuarioRepository = usuarioRepository;
         this.livroService = livroService;
@@ -89,19 +86,7 @@ public class SolicitacaoRecallService {
             throw new OperacaoNaoAutorizadaException("Só o dono original pode marcar o próprio recall como atendido");
         }
 
-        Livro livro = recall.getLivro();
-        List<Emprestimo> emprestimosAtivos = emprestimoRepository.findByLivroId(livro.getId()).stream()
-                .filter(e -> e.getStatus() == StatusEmprestimo.ATIVO)
-                .toList();
-        emprestimosAtivos.forEach(e -> {
-            e.setStatus(StatusEmprestimo.FINALIZADO_DEVOLVIDO);
-            e.setDataFimReal(LocalDate.now());
-        });
-        emprestimoRepository.saveAll(emprestimosAtivos);
-
-        livro.setContadorCirculacao(0);
-        livro.setStatus(StatusLivro.DISPONIVEL);
-        livroRepository.save(livro);
+        livroService.encerrarCorrenteEDevolverAoDono(recall.getLivro());
 
         recall.setStatus(StatusSolicitacaoRecall.ATENDIDA);
         return converterDto(solicitacaoRecallRepository.save(recall));

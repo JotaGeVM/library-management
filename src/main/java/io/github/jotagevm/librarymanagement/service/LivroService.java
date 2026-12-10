@@ -6,14 +6,19 @@ import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
 import io.github.jotagevm.librarymanagement.exception.LivroNaoEncontradoException;
 import io.github.jotagevm.librarymanagement.exception.OperacaoNaoAutorizadaException;
 import io.github.jotagevm.librarymanagement.exception.UsuarioNaoEncontradoException;
+import io.github.jotagevm.librarymanagement.model.Emprestimo;
 import io.github.jotagevm.librarymanagement.model.Livro;
+import io.github.jotagevm.librarymanagement.model.StatusEmprestimo;
 import io.github.jotagevm.librarymanagement.model.StatusLivro;
 import io.github.jotagevm.librarymanagement.model.Usuario;
+import io.github.jotagevm.librarymanagement.repository.EmprestimoRepository;
 import io.github.jotagevm.librarymanagement.repository.LivroRepository;
 import io.github.jotagevm.librarymanagement.repository.UsuarioRepository;
 
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -21,10 +26,35 @@ import java.util.stream.Collectors;
 public class LivroService {
     private final LivroRepository livroRepository;
     private final UsuarioRepository usuarioRepository;
+    private final EmprestimoRepository emprestimoRepository;
 
-    public LivroService(LivroRepository livroRepository, UsuarioRepository usuarioRepository) {
+    public LivroService(LivroRepository livroRepository, UsuarioRepository usuarioRepository,
+            EmprestimoRepository emprestimoRepository) {
         this.livroRepository = livroRepository;
         this.usuarioRepository = usuarioRepository;
+        this.emprestimoRepository = emprestimoRepository;
+    }
+
+    /**
+     * Fecha, numa única transação, todos os Emprestimo ATIVO da corrente do livro como
+     * FINALIZADO_DEVOLVIDO, zera o contadorCirculacao e volta Livro.status pra DISPONIVEL.
+     * Compartilhado por SolicitacaoRecallService.atender e SolicitacaoDevolucaoService.atender —
+     * o efeito final de "o livro volta pro dono" é o mesmo nos dois fluxos.
+     */
+    @Transactional
+    public void encerrarCorrenteEDevolverAoDono(Livro livro) {
+        List<Emprestimo> emprestimosAtivos = emprestimoRepository.findByLivroId(livro.getId()).stream()
+                .filter(e -> e.getStatus() == StatusEmprestimo.ATIVO)
+                .toList();
+        emprestimosAtivos.forEach(e -> {
+            e.setStatus(StatusEmprestimo.FINALIZADO_DEVOLVIDO);
+            e.setDataFimReal(LocalDate.now());
+        });
+        emprestimoRepository.saveAll(emprestimosAtivos);
+
+        livro.setContadorCirculacao(0);
+        livro.setStatus(StatusLivro.DISPONIVEL);
+        livroRepository.save(livro);
     }
 
     Usuario resolverUsuarioAutenticado(String email) {

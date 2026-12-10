@@ -76,6 +76,19 @@ public class GlobalExceptionHandler {
                 .body(new ErroResposta(HttpStatus.CONFLICT.value(), ex.getMessage(), LocalDateTime.now()));
     }
 
+    @ExceptionHandler(SolicitacaoDevolucaoNaoEncontradaException.class)
+    public ResponseEntity<ErroResposta> handleSolicitacaoDevolucaoNaoEncontradaException(
+            SolicitacaoDevolucaoNaoEncontradaException ex) {
+        return ResponseEntity.status(HttpStatus.NOT_FOUND.value())
+                .body(new ErroResposta(HttpStatus.NOT_FOUND.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
+    @ExceptionHandler(SolicitacaoConflitanteException.class)
+    public ResponseEntity<ErroResposta> handleSolicitacaoConflitanteException(SolicitacaoConflitanteException ex) {
+        return ResponseEntity.status(HttpStatus.CONFLICT.value())
+                .body(new ErroResposta(HttpStatus.CONFLICT.value(), ex.getMessage(), LocalDateTime.now()));
+    }
+
     @ExceptionHandler(ItemDesejadoNaoEncontradoException.class)
     public ResponseEntity<ErroResposta> handleItemDesejadoNaoEncontradoException(ItemDesejadoNaoEncontradoException ex) {
         return ResponseEntity.status(HttpStatus.NOT_FOUND.value())
