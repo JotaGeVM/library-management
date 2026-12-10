@@ -158,7 +158,7 @@ class RedeP2pFluxoTest {
                         .content(payloadRecall))
                 .andExpect(status().isCreated());
 
-        // Repasse que estava PENDENTE foi cancelado (REJEITADA) automaticamente pelo recall.
+        // Repasse que estava PENDENTE foi cancelado (CANCELADA) automaticamente pelo recall.
         mockMvc.perform(put("/solicitacoes-repasse/" + solicitacaoRepasseId + "/aprovar")
                         .header("Authorization", "Bearer " + dono.token()))
                 .andExpect(status().isConflict());

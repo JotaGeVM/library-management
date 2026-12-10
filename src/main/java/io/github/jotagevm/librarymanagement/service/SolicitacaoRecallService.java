@@ -39,7 +39,7 @@ public class SolicitacaoRecallService {
     }
 
     /**
-     * Cria o recall e, na mesma transação, cancela (REJEITADA) qualquer SolicitacaoRepasse
+     * Cria o recall e, na mesma transação, cancela (CANCELADA) qualquer SolicitacaoRepasse
      * PENDENTE daquele livro — recall tem prioridade sobre repasse.
      */
     @Transactional
@@ -59,7 +59,7 @@ public class SolicitacaoRecallService {
 
         List<SolicitacaoRepasse> repassesPendentes = solicitacaoRepasseRepository
                 .findByEmprestimoAtivo_Livro_IdAndStatus(livro.getId(), StatusSolicitacaoRepasse.PENDENTE);
-        repassesPendentes.forEach(r -> r.setStatus(StatusSolicitacaoRepasse.REJEITADA));
+        repassesPendentes.forEach(r -> r.setStatus(StatusSolicitacaoRepasse.CANCELADA));
         solicitacaoRepasseRepository.saveAll(repassesPendentes);
 
         SolicitacaoRecall recall = new SolicitacaoRecall();
