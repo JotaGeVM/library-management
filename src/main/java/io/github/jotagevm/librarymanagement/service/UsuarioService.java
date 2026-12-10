@@ -1,5 +1,6 @@
 package io.github.jotagevm.librarymanagement.service;
 
+import io.github.jotagevm.librarymanagement.dto.UsuarioPublicoResponseDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioRequestDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
 import io.github.jotagevm.librarymanagement.exception.UsuarioNaoEncontradoException;
@@ -48,16 +49,33 @@ public class UsuarioService {
         return converterDto(usuario);
     }
 
-    public List<UsuarioResponseDto> listarTodos() {
+    private UsuarioPublicoResponseDto converterDtoPublico(Usuario usuario) {
+        UsuarioPublicoResponseDto dto = new UsuarioPublicoResponseDto();
+        dto.setId(usuario.getId());
+        dto.setNome(usuario.getNome());
+        return dto;
+    }
+
+    // Diretório público pra funções da rede (ex: autocomplete ao criar um repasse): nunca
+    // email/telefone/cpf de terceiros, só o necessário pra identificar a pessoa.
+    public List<UsuarioPublicoResponseDto> listarTodos() {
         return usuarioRepository.findAll().stream()
-                .map(this::converterDto)
+                .map(this::converterDtoPublico)
                 .collect(Collectors.toList());
     }
 
-    public UsuarioResponseDto buscarPorId(Long id) {
+    public UsuarioPublicoResponseDto buscarPorId(Long id) {
         return usuarioRepository.findById(id)
-                .map(this::converterDto)
+                .map(this::converterDtoPublico)
                 .orElseThrow(() -> new UsuarioNaoEncontradoException("Usuário de ID " + id + " não encontrado"));
+    }
+
+    // Dados completos, só sobre o próprio usuário autenticado.
+    public UsuarioResponseDto buscarMeuPerfil(String emailAutenticado) {
+        return usuarioRepository.findByEmail(emailAutenticado)
+                .map(this::converterDto)
+                .orElseThrow(() -> new UsuarioNaoEncontradoException(
+                        "Usuário autenticado não encontrado: " + emailAutenticado));
     }
 
     public UsuarioResponseDto atualizar(Long id, UsuarioRequestDto usuarioAtualizado) {

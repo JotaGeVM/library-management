@@ -1,5 +1,6 @@
 package io.github.jotagevm.librarymanagement.controller;
 
+import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
 import org.springframework.http.HttpStatus;
@@ -7,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 
+import io.github.jotagevm.librarymanagement.dto.UsuarioPublicoResponseDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioRequestDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
 import io.github.jotagevm.librarymanagement.service.UsuarioService;
@@ -21,15 +23,22 @@ public class UsuarioController {
         this.usuarioService = usuarioService;
     }
 
+    // Diretório público (ex: autocomplete ao criar um repasse) — nunca email/telefone/cpf de terceiros.
     @GetMapping
-    public List<UsuarioResponseDto> listarTodos() {
+    public List<UsuarioPublicoResponseDto> listarTodos() {
         return usuarioService.listarTodos();
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<UsuarioResponseDto> buscarPorId(@PathVariable Long id) {
-        UsuarioResponseDto usuario = usuarioService.buscarPorId(id);
+    public ResponseEntity<UsuarioPublicoResponseDto> buscarPorId(@PathVariable Long id) {
+        UsuarioPublicoResponseDto usuario = usuarioService.buscarPorId(id);
         return ResponseEntity.ok(usuario);
+    }
+
+    // Dados completos (email, cpf, telefone) só sobre o próprio usuário autenticado.
+    @GetMapping("/me")
+    public ResponseEntity<UsuarioResponseDto> buscarMeuPerfil(Authentication authentication) {
+        return ResponseEntity.ok(usuarioService.buscarMeuPerfil(authentication.getName()));
     }
 
     @PostMapping

@@ -1,6 +1,5 @@
 package io.github.jotagevm.librarymanagement.service;
 
-import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,16 +51,11 @@ class RedeP2pFluxoTest {
 
         String token = objectMapper.readTree(resposta).get("token").asText();
 
-        String listaUsuarios = mockMvc.perform(get("/usuarios").header("Authorization", "Bearer " + token))
+        String meuPerfil = mockMvc.perform(get("/usuarios/me").header("Authorization", "Bearer " + token))
                 .andExpect(status().isOk())
                 .andReturn().getResponse().getContentAsString();
 
-        long id = -1;
-        for (JsonNode u : objectMapper.readTree(listaUsuarios)) {
-            if (u.get("email").asText().equals(email)) {
-                id = u.get("id").asLong();
-            }
-        }
+        long id = objectMapper.readTree(meuPerfil).get("id").asLong();
 
         return new Usuario(email, token, id);
     }
@@ -249,5 +243,132 @@ class RedeP2pFluxoTest {
 
         mockMvc.perform(get("/livros/" + livroId).header("Authorization", "Bearer " + a.token()))
                 .andExpect(jsonPath("$.contadorCirculacao").value(2));
+    }
+
+    @Test
+    void devolucaoVoluntariaSoValeComAceiteDoDono() throws Exception {
+        Usuario dono = registrarUsuario("Dono6");
+        Usuario leitorB = registrarUsuario("LeitorB6");
+        Usuario estranho = registrarUsuario("Estranho6");
+
+        long livroId = criarLivro(dono, "7777777777777");
+        criarEmprestimoInicial(dono, livroId, leitorB).andExpect(status().isCreated());
+
+        String payload = """
+                {"livroId":%d}
+                """.formatted(livroId);
+        String resposta = mockMvc.perform(post("/solicitacoes-devolucao")
+                        .header("Authorization", "Bearer " + leitorB.token())
+                        .contentType("application/json")
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDENTE"))
+                .andReturn().getResponse().getContentAsString();
+        long solicitacaoId = objectMapper.readTree(resposta).get("id").asLong();
+
+        // Quem não é o dono original não pode aceitar nem recusar.
+        mockMvc.perform(put("/solicitacoes-devolucao/" + solicitacaoId + "/atender")
+                        .header("Authorization", "Bearer " + estranho.token()))
+                .andExpect(status().isForbidden());
+
+        // Sem token nenhum: 401.
+        mockMvc.perform(put("/solicitacoes-devolucao/" + solicitacaoId + "/atender"))
+                .andExpect(status().isUnauthorized());
+
+        // Dono aceita: fecha a corrente inteira, igual ao recall atendido.
+        mockMvc.perform(put("/solicitacoes-devolucao/" + solicitacaoId + "/atender")
+                        .header("Authorization", "Bearer " + dono.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ATENDIDA"));
+
+        mockMvc.perform(get("/livros/" + livroId).header("Authorization", "Bearer " + dono.token()))
+                .andExpect(jsonPath("$.status").value("DISPONIVEL"))
+                .andExpect(jsonPath("$.contadorCirculacao").value(0));
+    }
+
+    @Test
+    void donoPodeRecusarDevolucaoVoluntariaENadaMuda() throws Exception {
+        Usuario dono = registrarUsuario("Dono7");
+        Usuario leitorB = registrarUsuario("LeitorB7");
+
+        long livroId = criarLivro(dono, "8888888888888");
+        criarEmprestimoInicial(dono, livroId, leitorB).andExpect(status().isCreated());
+
+        String payload = """
+                {"livroId":%d}
+                """.formatted(livroId);
+        String resposta = mockMvc.perform(post("/solicitacoes-devolucao")
+                        .header("Authorization", "Bearer " + leitorB.token())
+                        .contentType("application/json")
+                        .content(payload))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        long solicitacaoId = objectMapper.readTree(resposta).get("id").asLong();
+
+        mockMvc.perform(put("/solicitacoes-devolucao/" + solicitacaoId + "/recusar")
+                        .header("Authorization", "Bearer " + dono.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("RECUSADA"));
+
+        // Nada muda: livro continua emprestado com o mesmo detentor.
+        mockMvc.perform(get("/livros/" + livroId).header("Authorization", "Bearer " + dono.token()))
+                .andExpect(jsonPath("$.status").value("EMPRESTADO"))
+                .andExpect(jsonPath("$.contadorCirculacao").value(1));
+    }
+
+    @Test
+    void devolucaoVoluntariaComRecallJaPendenteEAtendidaNaHora() throws Exception {
+        Usuario dono = registrarUsuario("Dono8");
+        Usuario leitorB = registrarUsuario("LeitorB8");
+
+        long livroId = criarLivro(dono, "9999999999999");
+        criarEmprestimoInicial(dono, livroId, leitorB).andExpect(status().isCreated());
+
+        String payloadRecall = """
+                {"livroId":%d,"prazoResposta":"%s"}
+                """.formatted(livroId, LocalDateTime.now().plusDays(5));
+        mockMvc.perform(post("/solicitacoes-recall")
+                        .header("Authorization", "Bearer " + dono.token())
+                        .contentType("application/json")
+                        .content(payloadRecall))
+                .andExpect(status().isCreated());
+
+        // Dono já estava pedindo de volta (recall pendente): a devolução voluntária é atendida na hora.
+        String payloadDevolucao = """
+                {"livroId":%d}
+                """.formatted(livroId);
+        mockMvc.perform(post("/solicitacoes-devolucao")
+                        .header("Authorization", "Bearer " + leitorB.token())
+                        .contentType("application/json")
+                        .content(payloadDevolucao))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("ATENDIDA"));
+
+        mockMvc.perform(get("/livros/" + livroId).header("Authorization", "Bearer " + dono.token()))
+                .andExpect(jsonPath("$.status").value("DISPONIVEL"))
+                .andExpect(jsonPath("$.contadorCirculacao").value(0));
+    }
+
+    @Test
+    void listaDeUsuariosNaoExpoeDadosSensiveisDeTerceiros() throws Exception {
+        Usuario a = registrarUsuario("Exposicao1");
+        Usuario b = registrarUsuario("Exposicao2");
+
+        mockMvc.perform(get("/usuarios").header("Authorization", "Bearer " + a.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").doesNotExist())
+                .andExpect(jsonPath("$[0].cpf").doesNotExist())
+                .andExpect(jsonPath("$[0].telefone").doesNotExist())
+                .andExpect(jsonPath("$[0].nome").exists());
+
+        mockMvc.perform(get("/usuarios/" + b.id()).header("Authorization", "Bearer " + a.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").doesNotExist())
+                .andExpect(jsonPath("$.nome").exists());
+
+        mockMvc.perform(get("/usuarios/me").header("Authorization", "Bearer " + a.token()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.email").value(a.email()))
+                .andExpect(jsonPath("$.cpf").exists());
     }
 }
