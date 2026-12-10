@@ -47,16 +47,17 @@ public class UsuarioController {
         return ResponseEntity.status(HttpStatus.CREATED).body(usuarioSalvo);
     }
 
+    // Sem conceito de admin nesse domínio: só o próprio dono do cadastro pode editar/apagar.
     @PutMapping("/{id}")
     public ResponseEntity<UsuarioResponseDto> atualizar(@PathVariable Long id,
-            @RequestBody @Valid UsuarioRequestDto usuarioDto) {
-        UsuarioResponseDto usuario = usuarioService.atualizar(id, usuarioDto);
+            @RequestBody @Valid UsuarioRequestDto usuarioDto, Authentication authentication) {
+        UsuarioResponseDto usuario = usuarioService.atualizar(id, usuarioDto, authentication.getName());
         return ResponseEntity.ok(usuario);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deletar(@PathVariable Long id) {
-        usuarioService.deletar(id);
+    public ResponseEntity<Void> deletar(@PathVariable Long id, Authentication authentication) {
+        usuarioService.deletar(id, authentication.getName());
         return ResponseEntity.noContent().build();
     }
 }

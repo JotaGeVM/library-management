@@ -3,6 +3,7 @@ package io.github.jotagevm.librarymanagement.service;
 import io.github.jotagevm.librarymanagement.dto.UsuarioPublicoResponseDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioRequestDto;
 import io.github.jotagevm.librarymanagement.dto.UsuarioResponseDto;
+import io.github.jotagevm.librarymanagement.exception.OperacaoNaoAutorizadaException;
 import io.github.jotagevm.librarymanagement.exception.UsuarioNaoEncontradoException;
 import io.github.jotagevm.librarymanagement.model.Usuario;
 import io.github.jotagevm.librarymanagement.repository.UsuarioRepository;
@@ -78,9 +79,18 @@ public class UsuarioService {
                         "Usuário autenticado não encontrado: " + emailAutenticado));
     }
 
-    public UsuarioResponseDto atualizar(Long id, UsuarioRequestDto usuarioAtualizado) {
+    // Sem conceito de admin nesse domínio: só o próprio dono do cadastro pode editar/apagar.
+    private void autorizarDonoDoProprioCadastro(Usuario usuario, String emailAutenticado) {
+        if (!usuario.getEmail().equals(emailAutenticado)) {
+            throw new OperacaoNaoAutorizadaException("Só o próprio usuário pode alterar o seu cadastro");
+        }
+    }
+
+    public UsuarioResponseDto atualizar(Long id, UsuarioRequestDto usuarioAtualizado, String emailAutenticado) {
         Usuario usuario = usuarioRepository.findById(id)
                 .orElseThrow(() -> new UsuarioNaoEncontradoException("Usuário de ID " + id + " não encontrado"));
+        autorizarDonoDoProprioCadastro(usuario, emailAutenticado);
+
         preencherCampos(usuario, usuarioAtualizado);
 
         Usuario usuarioSalvo = usuarioRepository.save(usuario);
@@ -88,7 +98,11 @@ public class UsuarioService {
         return converterDto(usuarioSalvo);
     }
 
-    public void deletar(Long id) {
+    public void deletar(Long id, String emailAutenticado) {
+        Usuario usuario = usuarioRepository.findById(id)
+                .orElseThrow(() -> new UsuarioNaoEncontradoException("Usuário de ID " + id + " não encontrado"));
+        autorizarDonoDoProprioCadastro(usuario, emailAutenticado);
+
         usuarioRepository.deleteById(id);
     }
 }

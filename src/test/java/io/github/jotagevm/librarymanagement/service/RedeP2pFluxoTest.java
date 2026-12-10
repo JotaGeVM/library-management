@@ -371,4 +371,44 @@ class RedeP2pFluxoTest {
                 .andExpect(jsonPath("$.email").value(a.email()))
                 .andExpect(jsonPath("$.cpf").exists());
     }
+
+    @Test
+    void soOProprioUsuarioPodeEditarOuApagarOProprioCadastro() throws Exception {
+        Usuario a = registrarUsuario("DonoCadastroA");
+        Usuario b = registrarUsuario("DonoCadastroB");
+
+        String meuPerfilA = mockMvc.perform(get("/usuarios/me").header("Authorization", "Bearer " + a.token()))
+                .andReturn().getResponse().getContentAsString();
+        String cpfA = objectMapper.readTree(meuPerfilA).get("cpf").asText();
+        String telefoneA = objectMapper.readTree(meuPerfilA).get("telefone").asText();
+
+        String payloadEdicaoA = """
+                {"nome":"DonoCadastroA Editado","email":"%s","cpf":"%s","telefone":"%s"}
+                """.formatted(a.email(), cpfA, telefoneA);
+
+        // b tenta editar o cadastro de a → 403.
+        mockMvc.perform(put("/usuarios/" + a.id())
+                        .header("Authorization", "Bearer " + b.token())
+                        .contentType("application/json")
+                        .content(payloadEdicaoA))
+                .andExpect(status().isForbidden());
+
+        // b tenta apagar o cadastro de a → 403.
+        mockMvc.perform(delete("/usuarios/" + a.id())
+                        .header("Authorization", "Bearer " + b.token()))
+                .andExpect(status().isForbidden());
+
+        // a edita o próprio cadastro → funciona.
+        mockMvc.perform(put("/usuarios/" + a.id())
+                        .header("Authorization", "Bearer " + a.token())
+                        .contentType("application/json")
+                        .content(payloadEdicaoA))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.nome").value("DonoCadastroA Editado"));
+
+        // a apaga o próprio cadastro → funciona.
+        mockMvc.perform(delete("/usuarios/" + a.id())
+                        .header("Authorization", "Bearer " + a.token()))
+                .andExpect(status().isNoContent());
+    }
 }
