@@ -1,8 +1,8 @@
-[]~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~# 📚 Library Management API
+# 📚 Library Management API — rede social de empréstimo de livros P2P
 
-Sistema de gestão de biblioteca desenvolvido com **Spring Boot** e **PostgreSQL**, com CRUD completo de livros, usuários e empréstimos, além de regras de negócio para controle de disponibilidade de exemplares.
+API que modela uma rede social de empréstimo de livros entre pessoas (e livrarias), construída com **Spring Boot** e **PostgreSQL**. Não é mais um catálogo de biblioteca única: cada livro cadastrado é um exemplar físico de um dono específico, que pode emprestar, repassar adiante numa corrente de posse, ou pedir de volta (recall) a qualquer momento.
 
-Projeto de portfólio, desenvolvido com foco em boas práticas de arquitetura backend: separação em camadas, tratamento de exceções centralizado, DTOs e validação de dados.
+Projeto de portfólio, desenvolvido com foco em boas práticas de arquitetura backend: separação em camadas, autenticação JWT, tratamento de exceções centralizado, DTOs, validação de dados e migrations versionadas.
 
 ---
 
@@ -12,22 +12,24 @@ Projeto de portfólio, desenvolvido com foco em boas práticas de arquitetura ba
 - **Spring Boot 4.1**
   - Spring Web
   - Spring Data JPA
+  - Spring Security (JWT)
   - Bean Validation
-  - Spring Boot DevTools
+  - Flyway
 - **PostgreSQL**
 - **Maven**
 - **Lombok**
 
 ---
 
-## ✨ Funcionalidades
+## 🧠 O domínio
 
-- CRUD completo de **Livros**, **Usuários** e **Empréstimos**
-- Realização de empréstimos com validação de disponibilidade de exemplares
-- Devolução de empréstimos, com atualização automática da quantidade disponível
-- Consulta de empréstimos por status (`EMPRESTADO`, `DEVOLVIDO`, `ATRASADO`)
-- Validação de dados de entrada (Bean Validation)
-- Tratamento de erros centralizado, com respostas padronizadas em JSON
+- **Usuário** — pessoa física ou livraria (`tipoConta`), sem diferença de regra de negócio entre os dois.
+- **Livro** — um exemplar físico único de um dono original (`donoOriginal`), não "N cópias de um título". Tem um `contadorCirculacao` que sobe a cada empréstimo e some quando o dono faz um recall atendido.
+- **Empréstimo** — um elo de uma corrente de posse: `detentorAnterior` → `detentorAtual`. A corrente completa de um livro é todo `Emprestimo` daquele livro, ordenado por data; o elo ativo é o único `ATIVO`.
+- **SolicitacaoRepasse** — pedido do detentor atual pra repassar o livro adiante. Só quem emprestou pra ele (`detentorAnterior` do elo) pode aprovar ou rejeitar.
+- **SolicitacaoRecall** — pedido do dono original pra reaver o livro. Tem prioridade sobre repasse: ao ser criado, cancela qualquer repasse pendente daquele livro. Quando atendido, fecha a corrente inteira numa transação e zera o contador de circulação.
+- **Conexao** — rede social v1: toda vez que um livro circula entre duas pessoas, uma conexão é criada (ou já existia) entre elas, sem duplicar o par.
+- **ItemDesejado** — lista de ISBNs que um usuário está procurando, não ligada a um exemplar específico.
 
 ---
 
@@ -37,10 +39,11 @@ Projeto de portfólio, desenvolvido com foco em boas práticas de arquitetura ba
 src/main/java/io/github/jotagevm/librarymanagement/
 ├── controller/     # Endpoints REST
 ├── service/        # Regras de negócio
-├── repository/      # Acesso a dados (Spring Data JPA)
+├── repository/     # Acesso a dados (Spring Data JPA)
 ├── model/          # Entidades JPA
 ├── dto/            # Objetos de entrada e saída da API
 └── exception/      # Exceções customizadas e tratamento global de erros
+src/main/resources/db/migration/   # Migrations Flyway (schema versionado)
 ```
 
 ---
@@ -49,7 +52,7 @@ src/main/java/io/github/jotagevm/librarymanagement/
 
 ### Pré-requisitos
 
-- JDK 17 ou superior
+- JDK 25
 - PostgreSQL instalado e rodando
 - Maven (ou use o Maven Wrapper incluído no projeto, `./mvnw`)
 
@@ -62,7 +65,7 @@ cd library-management
 
 ### 2. Crie o banco de dados
 
-No PostgreSQL (via pgAdmin ou terminal), crie um banco chamado `library_management`:
+No PostgreSQL (via pgAdmin ou terminal), crie um banco chamado `library_management`. O schema é criado automaticamente pelas migrations do Flyway na primeira execução.
 
 ```sql
 CREATE DATABASE library_management;
@@ -70,14 +73,13 @@ CREATE DATABASE library_management;
 
 ### 3. Configure as variáveis de ambiente
 
-O projeto lê as credenciais do banco através de variáveis de ambiente, definidas em `src/main/resources/application.properties`:
-
 ```properties
 spring.datasource.username=${DB_USERNAME}
 spring.datasource.password=${DB_PASSWORD}
+jwt.secret=${JWT_SECRET}
 ```
 
-Configure `DB_USERNAME` e `DB_PASSWORD` no seu ambiente antes de rodar a aplicação (por exemplo, na configuração de execução da sua IDE, ou exportando as variáveis no terminal).
+Configure `DB_USERNAME`, `DB_PASSWORD` e `JWT_SECRET` (chave de pelo menos 32 bytes) no seu ambiente antes de rodar a aplicação.
 
 ### 4. Rode a aplicação
 
@@ -91,41 +93,67 @@ A API estará disponível em `http://localhost:8080`.
 
 ## 📌 Endpoints da API
 
+Todos os endpoints abaixo exigem `Authorization: Bearer <token>` (obtido em `/auth/login` ou `/auth/registrar`), exceto `/auth/**`.
+
 ### Livros
 
-| Método | Rota            | Descrição                  |
-|--------|-----------------|-----------------------------|
-| GET    | `/livros`       | Lista todos os livros       |
-| GET    | `/livros/{id}`  | Busca um livro pelo ID      |
-| POST   | `/livros`       | Cadastra um novo livro      |
-| PUT    | `/livros/{id}`  | Atualiza um livro existente |
-| DELETE | `/livros/{id}`  | Remove um livro             |
-| POST   | `/livros/lote`   | Cadastra vários livros      |
-
-### Usuários
-
-| Método | Rota              | Descrição                    |
-|--------|-------------------|--------------------------------|
-| GET    | `/usuarios`       | Lista todos os usuários        |
-| GET    | `/usuarios/{id}`  | Busca um usuário pelo ID       |
-| POST   | `/usuarios`       | Cadastra um novo usuário       |
-| PUT    | `/usuarios/{id}`  | Atualiza um usuário existente  |
-| DELETE | `/usuarios/{id}`  | Remove um usuário              |
+| Método | Rota            | Descrição                                        |
+|--------|-----------------|---------------------------------------------------|
+| GET    | `/livros`       | Lista todos os livros                              |
+| GET    | `/livros/{id}`  | Busca um livro pelo ID                             |
+| POST   | `/livros`       | Cadastra um exemplar; dono original = autenticado  |
+| PUT    | `/livros/{id}`  | Atualiza um livro (só o dono original)             |
+| DELETE | `/livros/{id}`  | Remove um livro (só o dono original)               |
+| POST   | `/livros/lote`  | Cadastra vários exemplares de uma vez              |
 
 ### Empréstimos
 
-| Método | Rota                                          | Descrição                                             |
-|--------|------------------------------------------------|---------------------------------------------------------|
-| GET    | `/emprestimos`                                 | Lista todos os empréstimos                              |
-| GET    | `/emprestimos/{id}`                            | Busca um empréstimo pelo ID                              |
-| POST   | `/emprestimos/livro/{livroId}/usuario/{usuarioId}` | Realiza um novo empréstimo                           |
-| PUT    | `/emprestimos/{id}/devolver`                   | Registra a devolução de um empréstimo                    |
-| PUT    | `/emprestimos/{id}`                            | Atualiza as datas de um empréstimo                        |
-| DELETE | `/emprestimos/{id}`                            | Remove um empréstimo                                     |
+| Método | Rota                                   | Descrição                                                        |
+|--------|-----------------------------------------|--------------------------------------------------------------------|
+| GET    | `/emprestimos`                          | Lista todos os empréstimos                                         |
+| GET    | `/emprestimos/{id}`                     | Busca um empréstimo pelo ID                                        |
+| GET    | `/emprestimos/livro/{livroId}/corrente` | Corrente completa de posse de um livro, ordenada                  |
+| POST   | `/emprestimos`                          | Cria o 1º elo da corrente (só o dono original do livro)            |
+
+### Solicitações de repasse
+
+| Método | Rota                                    | Descrição                                                 |
+|--------|-------------------------------------------|--------------------------------------------------------------|
+| POST   | `/solicitacoes-repasse`                   | Detentor atual pede pra repassar o livro adiante             |
+| PUT    | `/solicitacoes-repasse/{id}/aprovar`      | Só quem emprestou pro solicitante pode aprovar                |
+| PUT    | `/solicitacoes-repasse/{id}/rejeitar`     | Só quem emprestou pro solicitante pode rejeitar                |
+
+### Solicitações de recall
+
+| Método | Rota                                   | Descrição                                                          |
+|--------|-------------------------------------------|------------------------------------------------------------------|
+| POST   | `/solicitacoes-recall`                    | Dono original pede o livro de volta (cancela repasse pendente)   |
+| PUT    | `/solicitacoes-recall/{id}/atender`       | Dono confirma que recebeu; fecha a corrente inteira, zera contador |
+| PUT    | `/solicitacoes-recall/{id}/recusar`       | Dono cancela o próprio recall                                     |
+
+### Itens desejados e conexões
+
+| Método | Rota                         | Descrição                                   |
+|--------|------------------------------|-----------------------------------------------|
+| GET    | `/itens-desejados/meus`      | Lista os ISBNs que o usuário autenticado quer |
+| POST   | `/itens-desejados`           | Adiciona um ISBN à lista de desejos           |
+| DELETE | `/itens-desejados/{id}`      | Remove um item (só o próprio usuário)         |
+| GET    | `/conexoes/usuario/{id}`     | Lista as conexões de um usuário               |
+
+### Usuários / Auth
+
+| Método | Rota              | Descrição                    |
+|--------|-------------------|-------------------------------|
+| POST   | `/auth/registrar` | Cria usuário e devolve token  |
+| POST   | `/auth/login`      | Login e devolve token         |
+| GET    | `/usuarios`       | Lista todos os usuários        |
+| GET    | `/usuarios/{id}`  | Busca um usuário pelo ID       |
 
 ---
 
-## 🛡️ Tratamento de erros
+## 🛡️ Autorização e tratamento de erros
+
+Toda rota de escrita valida o dono do recurso no service, não só a presença de um JWT válido: só o dono original edita/remove seu livro ou cria recall dele; só o detentor atual pede repasse; só quem emprestou o livro pro solicitante aprova ou rejeita esse repasse.
 
 A API centraliza o tratamento de exceções através de um `GlobalExceptionHandler`, devolvendo respostas padronizadas nesse formato:
 
@@ -139,38 +167,29 @@ A API centraliza o tratamento de exceções através de um `GlobalExceptionHandl
 
 Principais cenários tratados:
 
-- **404** — livro, usuário ou empréstimo não encontrado
-- **409** — livro indisponível para empréstimo, ou empréstimo já finalizado
+- **401** — sem token ou token inválido
+- **403** — autenticado, mas não é o dono/autorizado pra essa operação
+- **404** — livro, usuário, empréstimo ou solicitação não encontrada
+- **409** — livro indisponível, solicitação já processada, recall vencido pendente bloqueando novo empréstimo
 - **400** — falha de validação nos dados de entrada
 
 ---
 
 ## 🧪 Testes
 
-A API foi testada manualmente via **Postman**, cobrindo os fluxos principais: cadastro de livros/usuários, realização e devolução de empréstimos, e os cenários de erro (recurso não encontrado, livro indisponível, dados inválidos).
+- `JwtServiceTest` — geração/validação de token.
+- `AuthControllerTest` — registro, login e proteção de endpoint sem token (401).
+- `RedeP2pFluxoTest` — regras de negócio da rede P2P de ponta a ponta (MockMvc + H2): repasse só aprovado pelo elo anterior correto, recall cancela repasse pendente automaticamente, recall atendido fecha a corrente inteira e zera o contador, bloqueio por recall vencido, ciclo acidental permitido.
 
 ---
 
-## ✅​ Melhorias Implementadas na v3
+## 🔭 Próximos passos
 
-- Endpoint de criação de livros em lote (`POST /livros/lote`)
-- Refatoração dos Services com métodos privados de conversão DTO ↔ entidade
-- Uso de Stream API nas conversões de listas
-- Tratamento de erro de JSON malformado (`HttpMessageNotReadableException`)
-- Formato de erro de validação mais detalhado (campo → mensagem)
-- Trata DataIntegrityViolationException para violações de unicidade (CPF, email, ISBN)
-
----
-
-## 🔭 Próximos passos (v4)
-
-- Migração para Spring Security - autenticação JWT, protegendo os endpoints
 - Paginação e ordenação nos endpoints de listagem
-- Testes automatizados com JUnit + Mockito e/ou testes de integração com @SpringBootTest
 - MapStruct para substituir as conversões manuais por geração automática
-- Flyway ou Liquibase para migrations versionadas do banco, em vez de ddl-auto=update
-- Deploy - colocar a aplicação no ar, com o PostgreSQL também em nuvem
-- Validação proativa de unicidade (CPF, email, ISBN) com exceções específicas (`CpfJaCadastradoException`, `EmailJaCadastradoException`, `IsbnJaCadastradoException`), em vez de depender do erro genérico do banco (`DataIntegrityViolationException`)
+- Busca de match entre `ItemDesejado` e livros `DISPONIVEL` por ISBN
+- Deploy — colocar a aplicação no ar, com o PostgreSQL também em nuvem
+- Validação proativa de unicidade (CPF, email, ISBN) com exceções específicas, em vez de depender do erro genérico do banco (`DataIntegrityViolationException`)
 
 ---
 
