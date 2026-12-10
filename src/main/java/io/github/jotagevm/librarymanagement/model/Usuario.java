@@ -27,4 +27,8 @@ public class Usuario {
 
     @Column(nullable = false, unique = true)
     private String telefone;
+
+    // Nullable: usuários cadastrados pelo admin via POST /usuarios (sem login) não têm senha
+    // até se registrarem via /auth/registrar.
+    private String senha;
 }
